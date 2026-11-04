@@ -4,6 +4,12 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const env = { ...process.env };
 if (process.argv.includes('--local')) env.LOCAL_DB = 'true';
+if (process.argv.includes('--demo')) {
+  env.LOCAL_DB = 'true';
+  env.LOCAL_DB_PATH = path.join(root, 'server/.data/hospital-q4-demo');
+  env.PORT = env.PORT || '5001';
+  env.SEED_DEMO_DATA = 'true';
+}
 require('../server/node_modules/dotenv').config({ path: path.join(root, 'server/.env'), processEnv: env });
 const target = `http://127.0.0.1:${env.PORT || 5000}`;
 env.API_PROXY_TARGET = target;

@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { z } from 'zod';
+import { HOSPITAL_NAME } from '../config/hospital';
 import { BloodDonationEvent } from '../models/BloodDonationEvent';
 import { Registration } from '../models/Registration';
 import { successResponse, errorResponse } from '../utils/response';
@@ -15,15 +16,17 @@ export const eventSchema = z.object({
     addressDetails: z.string().min(5, 'Địa chỉ cụ thể phải từ 5 ký tự trở lên'),
     startDate: z.string().min(1, 'Vui lòng chọn thời gian bắt đầu').refine(value => Number.isFinite(Date.parse(value)), 'Thời gian bắt đầu không hợp lệ'),
     endDate: z.string().min(1, 'Vui lòng chọn thời gian kết thúc').refine(value => Number.isFinite(Date.parse(value)), 'Thời gian kết thúc không hợp lệ'),
-    maxParticipants: z.number().min(1, 'Số lượng người tối đa phải lớn hơn 0'),
+    maxParticipants: z.number().int().positive('Số lượng người tối đa phải lớn hơn 0'),
     status: z.enum(['upcoming', 'open', 'closed', 'completed']).optional(),
     statusMode: z.enum(['auto', 'manual']).optional(),
     imageUrl: z.string().optional(),
-    organizer: z.string().min(2, 'Tên đơn vị tổ chức là bắt buộc'),
+    organizer: z.literal(HOSPITAL_NAME).default(HOSPITAL_NAME),
     contactPhone: z.string().optional(),
-    targetBloodUnits: z.number().optional(),
+    targetBloodUnits: z.number().int().positive().optional(),
   }),
 });
+
+export const updateEventSchema = z.object({ body: eventSchema.shape.body.partial() });
 
 export const getEvents = async (req: Request, res: Response): Promise<void> => {
   try {
@@ -169,7 +172,7 @@ export const createEvent = async (req: AuthRequest, res: Response): Promise<void
       status: resolveEventStatus(start, end, status, new Date(), statusMode),
       statusMode,
       imageUrl: imageUrl || 'https://images.unsplash.com/photo-1615461066841-6116e61058f4?auto=format&fit=crop&q=80&w=1000',
-      organizer: organizer || 'Hội Chữ Thập Đỏ & Viện Huyết học',
+      organizer: HOSPITAL_NAME,
       contactPhone: contactPhone || req.user.phone,
       targetBloodUnits: targetBloodUnits || maxParticipants,
       createdBy: req.user._id,
@@ -216,12 +219,18 @@ export const updateEvent = async (req: AuthRequest, res: Response): Promise<void
 
     const nextStartDate = startDate ? new Date(startDate) : existingEvent.startDate;
     const nextEndDate = endDate ? new Date(endDate) : existingEvent.endDate;
+    if (nextEndDate <= nextStartDate) {
+      errorResponse(res, 'Thời gian kết thúc phải diễn ra sau thời gian bắt đầu', 422); return;
+    }
+    if (maxParticipants !== undefined && maxParticipants < existingEvent.currentParticipants) {
+      errorResponse(res, 'Chỉ tiêu không được nhỏ hơn số lượt đăng ký còn hiệu lực', 422); return;
+    }
     const nextStatusMode = statusMode || existingEvent.statusMode || 'auto';
     const requestedStatus = status || existingEvent.status;
     const nextStatus = resolveEventStatus(nextStartDate, nextEndDate, requestedStatus, new Date(), nextStatusMode);
 
-    const updatedEvent = await BloodDonationEvent.findByIdAndUpdate(
-      id,
+    const updatedEvent = await BloodDonationEvent.findOneAndUpdate(
+      { _id: id, ...(maxParticipants !== undefined && { currentParticipants: { $lte: maxParticipants } }) },
       {
         ...(title && { title }),
         ...(description && { description }),
@@ -233,12 +242,16 @@ export const updateEvent = async (req: AuthRequest, res: Response): Promise<void
         status: nextStatus,
         statusMode: nextStatusMode,
         ...(imageUrl !== undefined && { imageUrl }),
-        ...(organizer && { organizer }),
+        organizer: HOSPITAL_NAME,
         ...(contactPhone !== undefined && { contactPhone }),
         ...(targetBloodUnits !== undefined && { targetBloodUnits }),
       },
       { new: true, runValidators: true }
     );
+
+    if (!updatedEvent) {
+      errorResponse(res, 'Số lượt đăng ký vừa thay đổi. Vui lòng tải lại trước khi giảm chỉ tiêu.', 409); return;
+    }
 
     successResponse(res, updatedEvent, 'Cập nhật đợt hiến máu thành công');
   } catch (error: any) {

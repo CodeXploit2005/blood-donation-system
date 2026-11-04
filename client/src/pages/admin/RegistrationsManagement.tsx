@@ -45,10 +45,25 @@ export const RegistrationsManagement = () => {
   const [volumeMl, setVolumeMl] = useState('');
   const [resultReason, setResultReason] = useState('');
   const [confirmedBloodType, setConfirmedBloodType] = useState('');
+  const [medicalConclusion, setMedicalConclusion] = useState('');
+  const [medicalNotes, setMedicalNotes] = useState('');
   const { user } = useAuth();
 
   const queryClient = useQueryClient();
   const { success, error: toastError } = useToast();
+  const saveScreening = useMutation({
+    mutationFn: () => registrationService.updateRegistrationStatus(selectedReg._id, {
+      donationStatus: medicalConclusion === 'eligible' ? 'screened_eligible' : 'screened_ineligible',
+      screeningResult: { doctorConclusion: medicalConclusion, notes: medicalNotes },
+    }),
+    onSuccess: (response) => {
+      setSelectedReg(response.data);
+      setMedicalConclusion(''); setMedicalNotes('');
+      queryClient.invalidateQueries();
+      success('Đã lưu kết luận khám tại điểm hiến.');
+    },
+    onError: (err: Error) => toastError(err.message || 'Không thể lưu kết luận khám'),
+  });
   const recordDonation = useMutation({
     mutationFn: () => registrationService.updateRegistrationStatus(selectedReg._id, {
       donationStatus: 'donated',
@@ -290,9 +305,11 @@ export const RegistrationsManagement = () => {
                       <button
                         onClick={() => {
                           setSelectedReg(reg);
+                          setMedicalConclusion('');
+                          setMedicalNotes('');
                           setResultReason('');
                           setVolumeMl(reg.donationVolume ? String(reg.donationVolume) : '');
-                          setConfirmedBloodType(reg.confirmedBloodType || (reg.bloodType !== 'unknown' ? reg.bloodType : ''));
+                          setConfirmedBloodType(reg.confirmedBloodType || '');
                         }}
                         className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap px-3 py-2 rounded-xl border border-sand bg-porcelain hover:border-crimson hover:bg-crimson-light text-ink-light hover:text-crimson text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
                         title="Xem chi tiết và ghi nhận lượng máu đã hiến"
@@ -413,7 +430,30 @@ export const RegistrationsManagement = () => {
               )}
             </div>
 
-            {['admin', 'staff'].includes(user?.role) && selectedReg.donationStatus !== 'cancelled' && (
+            {user?.role === 'staff' && selectedReg.checkIn?.status === 'checked_in' && !['donated', 'cancelled'].includes(selectedReg.donationStatus) && (
+              <form className="p-4 rounded-2xl border border-sand space-y-3" onSubmit={e => {
+                e.preventDefault();
+                if (!medicalConclusion) { toastError('Vui lòng chọn kết luận khám.'); return; }
+                saveScreening.mutate();
+              }}>
+                <h4 className="font-bold">Kết luận khám tại điểm hiến</h4>
+                <p className="text-xs text-ink-muted">Nhân viên y tế ghi kết luận sau khi khám trực tiếp. Khai báo trực tuyến chỉ hỗ trợ sàng lọc ban đầu.</p>
+                <label className="block text-sm">Kết luận
+                  <select required value={medicalConclusion} onChange={e => setMedicalConclusion(e.target.value)} className="mt-1 w-full rounded-xl border border-sand bg-porcelain-card p-3">
+                    <option value="">Chọn kết luận khám</option>
+                    <option value="eligible">Đủ điều kiện</option>
+                    <option value="ineligible">Không đủ điều kiện</option>
+                    <option value="deferred">Tạm hoãn / cần khám lại</option>
+                  </select>
+                </label>
+                <label className="block text-sm">Ghi chú khám
+                  <textarea value={medicalNotes} maxLength={2000} onChange={e => setMedicalNotes(e.target.value)} className="mt-1 w-full rounded-xl border border-sand bg-porcelain-card p-3" />
+                </label>
+                <Button type="submit" isLoading={saveScreening.isPending}>Lưu kết luận khám</Button>
+              </form>
+            )}
+            {['admin', 'staff'].includes(user?.role) && !['screened_eligible', 'donated', 'cancelled'].includes(selectedReg.donationStatus) && <p className="text-sm text-ink-muted">Chưa thể ghi nhận đã hiến máu. Cần điểm danh và kết luận khám đủ điều kiện của nhân viên y tế.</p>}
+            {['admin', 'staff'].includes(user?.role) && ['screened_eligible', 'donated'].includes(selectedReg.donationStatus) && (
               <form noValidate className="p-4 sm:p-5 rounded-2xl border border-sand bg-porcelain space-y-4" onSubmit={(e) => {
                 e.preventDefault();
                 if (!volumeMl || !Number.isInteger(Number(volumeMl)) || Number(volumeMl) < 200 || Number(volumeMl) > 500 || !confirmedBloodType) {

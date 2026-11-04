@@ -90,7 +90,7 @@ export const getDashboardAnalytics = async (): Promise<DashboardStats> => {
               $cond: [
                 {
                   $or: [
-                    { $and: [{ $eq: ['$screeningResult.doctorConclusion', 'eligible'] }, { $eq: ['$checkIn.status', 'checked_in'] }] },
+                    { $eq: ['$donationStatus', 'screened_eligible'] },
                     { $eq: ['$donationStatus', 'donated'] },
                   ],
                 },
@@ -341,7 +341,7 @@ export const getEventFunnelAnalytics = async (eventId: string): Promise<FunnelSt
             $cond: [
               {
                 $or: [
-                  { $and: [{ $eq: ['$screeningResult.doctorConclusion', 'eligible'] }, { $eq: ['$checkIn.status', 'checked_in'] }] },
+                  { $eq: ['$donationStatus', 'screened_eligible'] },
                   { $eq: ['$donationStatus', 'donated'] },
                 ],
               },

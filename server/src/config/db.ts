@@ -10,20 +10,20 @@ let isMemoryServer = false;
 export const connectDB = async (): Promise<void> => {
   if (process.env.LOCAL_DB === 'true') {
     const { MongoMemoryServer } = await import('mongodb-memory-server');
-    const dbPath = path.resolve(__dirname, '../../.data/mongodb');
+    const dbPath = process.env.LOCAL_DB_PATH || path.resolve(__dirname, '../../.data/mongodb');
     fs.mkdirSync(dbPath, { recursive: true });
-    const mongod = await MongoMemoryServer.create({ instance: { dbPath, storageEngine: 'wiredTiger' } });
+    const mongod = await MongoMemoryServer.create({ binary: { version: '7.0.24' }, instance: { dbPath, storageEngine: 'wiredTiger' } });
     await mongoose.connect(mongod.getUri('blood_donation_db'));
-    console.log('[Database] Using persistent local development database in server/.data/mongodb');
+    console.log(`[Database] Using persistent local development database: ${dbPath}`);
     return;
   }
   const mongoUri = process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/blood_donation_db';
 
   try {
-    // Attempt connecting to configured Mongo URI with 2.5s timeout
+    // Allow Atlas DNS/TLS startup while keeping connection failures bounded.
     mongoose.set('strictQuery', false);
     await mongoose.connect(mongoUri, {
-      serverSelectionTimeoutMS: 2500,
+      serverSelectionTimeoutMS: 10_000,
     });
     console.log('[Database] Connected successfully to configured MongoDB');
   } catch (err: any) {

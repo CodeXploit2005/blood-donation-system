@@ -7,7 +7,9 @@
     "dev": "tsx watch src/server.ts",
     "build": "tsc",
     "start": "node dist/server.js",
-    "seed": "tsx src/config/seed.ts"
+    "seed": "tsx src/config/seed.ts",
+    "test:hospital": "tsx scripts/verify-hospital-workflow.ts",
+    "migrate:hospital": "tsx scripts/migrate-hospital.ts"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

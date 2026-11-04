@@ -17,7 +17,7 @@ export const Footer = () => {
                 Mỗi giọt máu cho đi — Một cuộc đời ở lại
               </h3>
               <p className="text-xs sm:text-sm text-ink-muted dark:text-gray-400 mt-0.5">
-                Chỉ 450ml máu của bạn có thể cứu sống đến 3 người bệnh hiểm nghèo.
+                Tham gia các đợt hiến máu do Bệnh viện Quận 4 tổ chức.
               </p>
             </div>
           </div>
@@ -48,7 +48,7 @@ export const Footer = () => {
               </span>
             </div>
             <p className="text-xs text-ink-muted dark:text-gray-400 leading-relaxed">
-              Nền tảng số hóa quy trình đăng ký, sàng lọc sức khỏe và quản lý đợt hiến máu nhân đạo, kết nối người tình nguyện và các cơ sở y tế trên toàn quốc.
+              Hệ thống đăng ký và quản lý hiến máu nhân đạo của Bệnh viện Quận 4, hỗ trợ khai báo sức khỏe, tiếp nhận và tra cứu kết quả hiến máu.
             </p>
           </div>
 
@@ -101,25 +101,25 @@ export const Footer = () => {
           {/* Col 4: Emergency Contacts */}
           <div>
             <h4 className="font-display text-xs font-bold text-crimson uppercase tracking-wider mb-4">
-              Tổng Đài Hỗ Trợ
+              Hỗ Trợ Đăng Ký
             </h4>
             <div className="space-y-3 text-xs text-ink-muted dark:text-gray-400">
               <div className="flex items-start gap-2.5">
                 <Phone className="w-4 h-4 text-crimson mt-0.5 flex-shrink-0" />
                 <div>
-                  <p className="font-bold text-ink dark:text-white">Hotline Hiến Máu Khẩn Cấp:</p>
-                  <p className="text-crimson font-mono text-sm font-bold">1900 1234 / 0988 123 456</p>
+                  <p className="font-bold text-ink dark:text-white">Liên hệ ban tổ chức:</p>
+                  <p>Xem số liên hệ trong chi tiết từng đợt hiến máu.</p>
                 </div>
               </div>
 
               <div className="flex items-start gap-2.5">
                 <Mail className="w-4 h-4 text-crimson mt-0.5 flex-shrink-0" />
-                <p>hotro@nhipsong.vn</p>
+                <p>Bộ phận tiếp nhận hiến máu</p>
               </div>
 
               <div className="flex items-start gap-2.5">
                 <MapPin className="w-4 h-4 text-crimson mt-0.5 flex-shrink-0" />
-                <p>Viện Huyết học - Truyền máu Trung ương, Cầu Giấy, Hà Nội</p>
+                <p>Bệnh viện Quận 4, TP. Hồ Chí Minh</p>
               </div>
             </div>
           </div>
@@ -127,7 +127,7 @@ export const Footer = () => {
 
         {/* Bottom copyright */}
         <div className="mt-12 pt-6 border-t border-sand/70 dark:border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-ink-muted dark:text-gray-400">
-          <p>© {new Date().getFullYear()} Nhịp Sống — Nền Tảng Hiến Máu Tình Nguyện Quốc Gia.</p>
+          <p>© {new Date().getFullYear()} Nhịp Sống — Bệnh viện Quận 4.</p>
           <div className="flex items-center gap-1">
             <span>Thiết kế & phát triển vì sức khỏe cộng đồng</span>
             <Heart className="w-3.5 h-3.5 text-crimson fill-current inline ml-1" />

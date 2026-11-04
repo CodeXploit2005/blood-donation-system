@@ -19,6 +19,7 @@ async function main() {
     await User.collection.insertOne({ _id: userId, fullName: 'Sync Test', email: 'sync@example.com' });
     const event = await BloodDonationEvent.create({ title: 'Sync test', description: 'Test', location: 'Test', addressDetails: 'Test', startDate: new Date(), endDate: new Date(Date.now() + 86400000), statusMode: 'manual', status: 'open', maxParticipants: 10, createdBy: userId });
     const reg = await Registration.create({ userId, eventId: event._id, fullName: 'Sync Test', phone: '0912345678', email: 'sync@example.com', weight: 55, bloodType: 'O+', qrCode: { code: 'SYNC', token: 'test' } });
+    await Registration.updateOne({ _id: reg._id }, { $set: { donationStatus: 'screened_eligible', 'checkIn.status': 'checked_in', 'screeningResult.doctorConclusion': 'eligible' } });
     async function call(controller: any, body = {}, params = {}, expectedStatus = 200) {
       let result: any;
       let status = 200;

@@ -16,3 +16,6 @@ dist/
 .build/
 output/
 docs/data-audit.json
+
+# Private report drafts, document exports and visual QA artifacts
+docs/report-revision/

@@ -139,8 +139,11 @@ export const verifyAndCheckIn = async (req: AuthRequest, res: Response): Promise
       return;
     }
 
-    if (!Number.isFinite(actualVolumeMl) || actualVolumeMl < 200 || actualVolumeMl > 500 || !confirmedBloodType || confirmedBloodType === 'unknown') {
+    if (!Number.isInteger(actualVolumeMl) || actualVolumeMl < 200 || actualVolumeMl > 500 || !confirmedBloodType || !['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'].includes(confirmedBloodType)) {
       errorResponse(res, 'Ghi nhận hiến máu cần thể tích thực tế và nhóm máu đã xác nhận; quét QR không tự ghi nhận hiến máu', 422); return;
+    }
+    if (registration.donationStatus !== 'screened_eligible' || registration.checkIn.status !== 'checked_in' || registration.screeningResult.doctorConclusion !== 'eligible') {
+      errorResponse(res, 'Cần điểm danh và kết luận khám đủ điều kiện trước khi ghi nhận đã hiến máu', 422); return;
     }
     // Determine confirmed blood type
     const resolvedBloodType =
@@ -165,17 +168,8 @@ export const verifyAndCheckIn = async (req: AuthRequest, res: Response): Promise
     registration.donationVolume = actualVolumeMl;
     registration.confirmedBloodType = resolvedBloodType as any;
 
-    if (!registration.screeningResult) {
-      registration.screeningResult = {
-        doctorConclusion: 'eligible',
-        notes: 'Đủ điều kiện tiếp nhận máu tại quầy.',
-      };
-    } else {
-      registration.screeningResult.doctorConclusion = 'eligible';
-    }
-
     const recorded = await Registration.findOneAndUpdate(
-      { _id: registration._id, __v: registration.__v, donationStatus: { $nin: ['donated', 'cancelled', 'screened_ineligible', 'no_show'] } },
+      { _id: registration._id, __v: registration.__v, donationStatus: 'screened_eligible', 'checkIn.status': 'checked_in' },
       { $set: { checkIn: registration.checkIn, donationStatus: 'donated', donationVolume: actualVolumeMl, confirmedBloodType: resolvedBloodType, screeningResult: registration.screeningResult },
         $inc: { __v: 1 },
         $push: { resultHistory: { at: new Date(), actorId: req.user._id, actorName: req.user.fullName, actorRole: req.user.role, reason: 'Ghi nhận kết quả qua QR', before: previousResult, after: { donationStatus: 'donated', donationVolume: actualVolumeMl, confirmedBloodType: resolvedBloodType } } } },
@@ -208,7 +202,7 @@ export const getEventCheckinList = async (req: AuthRequest, res: Response): Prom
     const { eventId } = req.params;
 
     const [checkedInList, totalRegistered, totalCheckedIn, totalDonated, event] = await Promise.all([
-      Registration.find({ eventId, donationStatus: { $in: ['checked_in', 'donated'] } })
+      Registration.find({ eventId, 'checkIn.status': 'checked_in' })
         .sort({ 'checkIn.checkInTime': -1 })
         .populate('userId', 'fullName email phone')
         .populate('checkIn.checkedInBy', 'fullName')

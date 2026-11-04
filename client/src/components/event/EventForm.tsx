@@ -3,6 +3,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { eventFormSchema } from '../../utils/validators';
 import Button from '../common/Button';
+import { HOSPITAL_NAME } from '../../utils/hospital';
 import { Calendar, MapPin, Building, Phone, Image, Users, FileText } from 'lucide-react';
 
 const toLocalInput = (value) => {
@@ -35,7 +36,7 @@ export const EventForm = ({ initialData = null, onSubmit, isLoading = false, onC
       targetBloodUnits: 100,
       statusSelection: 'auto',
       imageUrl: '',
-      organizer: 'Hội Chữ Thập Đỏ & Viện Huyết học',
+      organizer: HOSPITAL_NAME,
       contactPhone: '',
     },
   });
@@ -70,6 +71,7 @@ export const EventForm = ({ initialData = null, onSubmit, isLoading = false, onC
     if (initialData) {
       reset({
         ...initialData,
+        organizer: HOSPITAL_NAME,
         statusSelection:
           initialData.statusMode === 'manual' || ['closed', 'completed'].includes(initialData.status)
             ? initialData.status
@@ -90,6 +92,7 @@ export const EventForm = ({ initialData = null, onSubmit, isLoading = false, onC
         const { statusSelection, ...eventData } = data;
         onSubmit({
           ...eventData,
+          organizer: HOSPITAL_NAME,
           startDate: new Date(eventData.startDate).toISOString(),
           endDate: new Date(eventData.endDate).toISOString(),
           status: statusSelection === 'auto' ? 'upcoming' : statusSelection,
@@ -141,7 +144,7 @@ export const EventForm = ({ initialData = null, onSubmit, isLoading = false, onC
           <input
             type="text"
             {...register('location')}
-            placeholder="vd: Viện Huyết học - Truyền máu TW"
+            placeholder="Điểm hiến máu do Bệnh viện Quận 4 tổ chức"
             className="w-full px-3.5 py-2.5 rounded-xl border border-sand bg-porcelain-card text-ink text-sm focus:border-crimson focus:ring-1 focus:ring-crimson outline-none transition"
           />
           {errors.location && (
@@ -156,7 +159,7 @@ export const EventForm = ({ initialData = null, onSubmit, isLoading = false, onC
           <input
             type="text"
             {...register('addressDetails')}
-            placeholder="vd: Số 1 Phạm Văn Bạch, Cầu Giấy, Hà Nội"
+            placeholder="Nhập địa chỉ điểm tiếp nhận của đợt hiến máu"
             className="w-full px-3.5 py-2.5 rounded-xl border border-sand bg-porcelain-card text-ink text-sm focus:border-crimson focus:ring-1 focus:ring-crimson outline-none transition"
           />
           {errors.addressDetails && (
@@ -255,6 +258,7 @@ export const EventForm = ({ initialData = null, onSubmit, isLoading = false, onC
           <input
             type="text"
             {...register('organizer')}
+            readOnly
             className="w-full px-3.5 py-2.5 rounded-xl border border-sand bg-porcelain-card text-ink text-sm focus:border-crimson focus:ring-1 focus:ring-crimson outline-none transition"
           />
           {errors.organizer && (

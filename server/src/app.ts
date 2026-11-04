@@ -1,5 +1,7 @@
 import express, { Application, Request, Response } from 'express';
 import cors from 'cors';
+import mongoose from 'mongoose';
+import { HOSPITAL_NAME } from './config/hospital';
 import authRoutes from './routes/authRoutes';
 import eventRoutes from './routes/eventRoutes';
 import registrationRoutes from './routes/registrationRoutes';
@@ -36,9 +38,13 @@ app.get('/', (_req: Request, res: Response) => {
 
 // Health check endpoint
 app.get('/api/health', (req: Request, res: Response) => {
-  res.json({
-    status: 'healthy',
+  const databaseConnected = mongoose.connection.readyState === 1;
+  res.status(databaseConnected ? 200 : 503).json({
+    status: databaseConnected ? 'healthy' : 'unavailable',
     service: 'Blood Donation System API',
+    hospital: HOSPITAL_NAME,
+    database: databaseConnected ? 'connected' : 'unavailable',
+    revision: process.env.RENDER_GIT_COMMIT || process.env.VERCEL_GIT_COMMIT_SHA || process.env.APP_REVISION || 'local',
     time: new Date().toISOString(),
   });
 });

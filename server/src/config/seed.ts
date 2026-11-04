@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { HOSPITAL_NAME } from './hospital';
 import dotenv from 'dotenv';
 import { User } from '../models/User';
 import { BloodDonationEvent } from '../models/BloodDonationEvent';
@@ -8,72 +9,15 @@ import connectDB, { isUsingMemoryDB } from './db';
 
 dotenv.config();
 
-export const normalizeExistingData = async (): Promise<void> => {
-  try {
-    // Migration: Update any existing records without donationStatus or confirmedBloodType
-    await Registration.updateMany(
-      { donationStatus: { $exists: false } },
-      [
-        {
-          $set: {
-            donationStatus: {
-              $cond: [
-                { $eq: ['$checkIn.status', true] },
-                'donated',
-                {
-                  $cond: [
-                    { $eq: ['$registrationStatus', 'cancelled'] },
-                    'cancelled',
-                    'registered',
-                  ],
-                },
-              ],
-            },
-            'checkIn.status': {
-              $cond: [{ $eq: ['$checkIn.status', true] }, 'checked_in', 'pending'],
-            },
-            donationVolume: {
-              $cond: [
-                { $eq: ['$checkIn.status', true] },
-                { $ifNull: ['$checkIn.actualVolumeMl', 350] },
-                null,
-              ],
-            },
-            confirmedBloodType: {
-              $cond: [
-                { $eq: ['$checkIn.status', true] },
-                { $ifNull: ['$bloodType', 'O+'] },
-                null,
-              ],
-            },
-          },
-        },
-      ]
-    );
-
-    // Also ensure checkIn.status boolean from old data is converted to 'checked_in' | 'pending'
-    await Registration.updateMany(
-      { 'checkIn.status': true },
-      { $set: { 'checkIn.status': 'checked_in', donationStatus: 'donated' } }
-    );
-
-    await Registration.updateMany(
-      { 'checkIn.status': false },
-      { $set: { 'checkIn.status': 'pending' } }
-    );
-  } catch (err: any) {
-    console.warn('[Migration] Note on data normalization:', err.message);
-  }
-};
-
+// Legacy medical records must be migrated separately after reviewing their source evidence.
+// Starting the demo never invents a donation volume or a confirmed blood type.
 export const seedDatabase = async (): Promise<void> => {
   try {
     if (process.env.NODE_ENV === 'production' && process.env.SEED_DEMO_DATA !== 'true') return;
-    await normalizeExistingData();
 
     const existingAdmin = await User.findOne({ role: 'admin' }).select('+password');
     const adminUser = existingAdmin || (await User.create({
-      fullName: 'Ban Tổ Chức Hiến Máu',
+      fullName: 'Ban tổ chức Bệnh viện Quận 4',
       email: process.env.SEED_ADMIN_EMAIL || 'admin@blooddonation.vn',
       password: process.env.SEED_ADMIN_PASSWORD || 'Admin@123456',
       phone: '0900000000',
@@ -136,9 +80,11 @@ export const seedDatabase = async (): Promise<void> => {
       },
     ]);
 
+    await User.create({ fullName: 'Nhân viên tiếp nhận Bệnh viện Quận 4', email: 'staff@blooddonation.vn', password: 'Staff@123456', phone: '0900000001', role: 'staff' });
+
     // 3. Create Blood Donation Events
     const now = new Date();
-    const event1Start = new Date(now.getTime() + 1000 * 60 * 60 * 24 * 1);
+    const event1Start = new Date(now.getTime() - 1000 * 60 * 60 * 2);
     const event1End = new Date(now.getTime() + 1000 * 60 * 60 * 24 * 3);
 
     const event2Start = new Date(now.getTime() + 1000 * 60 * 60 * 24 * 5);
@@ -148,11 +94,11 @@ export const seedDatabase = async (): Promise<void> => {
     const event3End = new Date(now.getTime() + 1000 * 60 * 60 * 24 * 16);
 
     const event1 = await BloodDonationEvent.create({
-      title: 'Chủ Nhật Đỏ 2026 — Giọt Hồng Trao Đi, Nụ Cười Ở Lại',
+      title: 'Bệnh viện Quận 4 — Đợt hiến máu tháng 11',
       description:
-        'Chương trình hiến máu nhân đạo thường niên quy mô lớn, tiếp nhận các nhóm máu phục vụ điều trị cấp cứu bệnh nhân tại Viện Huyết học và các bệnh viện tuyến đầu miền Bắc.',
-      location: 'Viện Huyết học - Truyền máu Trung ương',
-      addressDetails: 'Số 1 Phố Phạm Văn Bạch, Yên Hòa, Cầu Giấy, Hà Nội',
+        'Đợt hiến máu do Bệnh viện Quận 4 đại diện tổ chức. Người tham gia đăng ký trực tuyến, xuất trình QR và được khám trực tiếp tại điểm tiếp nhận.',
+      location: HOSPITAL_NAME,
+      addressDetails: 'Điểm tiếp nhận Bệnh viện Quận 4, TP. Hồ Chí Minh (dữ liệu demo)',
       startDate: event1Start,
       endDate: event1End,
       maxParticipants: 150,
@@ -160,7 +106,7 @@ export const seedDatabase = async (): Promise<void> => {
       status: 'open',
       imageUrl:
         'https://images.unsplash.com/photo-1615461066841-6116e61058f4?auto=format&fit=crop&q=80&w=1000',
-      organizer: 'Báo Tiền Phong & Viện Huyết học - Truyền máu TW',
+      organizer: HOSPITAL_NAME,
       contactPhone: '0988123456',
       targetBloodUnits: 120,
       collectedBloodUnits: 2,
@@ -168,11 +114,11 @@ export const seedDatabase = async (): Promise<void> => {
     });
 
     const event2 = await BloodDonationEvent.create({
-      title: 'Hành Trình Đỏ 2026 — Kết Nối Dòng Máu Việt TP.HCM',
+      title: 'Bệnh viện Quận 4 — Ngày hội giọt hồng',
       description:
-        'Chiến dịch vận động hiến máu tình nguyện xuyên Việt tại TP. Hồ Chí Minh với thông điệp trao gửi yêu thương và tiếp sức người bệnh hiểm nghèo.',
-      location: 'Nhà Văn hóa Thanh niên',
-      addressDetails: 'Số 4 Phạm Ngọc Thạch, Bến Nghé, Quận 1, TP. Hồ Chí Minh',
+        'Ngày hội hiến máu nhân đạo của Bệnh viện Quận 4 dành cho người tình nguyện đăng ký tham gia.',
+      location: HOSPITAL_NAME,
+      addressDetails: 'Điểm tiếp nhận Bệnh viện Quận 4, TP. Hồ Chí Minh (dữ liệu demo)',
       startDate: event2Start,
       endDate: event2End,
       maxParticipants: 200,
@@ -180,7 +126,7 @@ export const seedDatabase = async (): Promise<void> => {
       status: 'open',
       imageUrl:
         'https://images.unsplash.com/photo-1579154204601-01588f351e67?auto=format&fit=crop&q=80&w=1000',
-      organizer: 'Hội Chữ Thập Đỏ TP.HCM & Bệnh viện Truyền máu Huyết học',
+      organizer: HOSPITAL_NAME,
       contactPhone: '0912345678',
       targetBloodUnits: 180,
       collectedBloodUnits: 0,
@@ -188,11 +134,11 @@ export const seedDatabase = async (): Promise<void> => {
     });
 
     const event3 = await BloodDonationEvent.create({
-      title: 'Ngày Hội Hiến Máu Tình Nguyện "Trái Tim Bách Khoa"',
+      title: 'Bệnh viện Quận 4 — Đợt hiến máu tiếp theo',
       description:
-        'Ngày hội truyền thống của sinh viên và cán bộ giảng viên Đại học Bách Khoa Hà Nội nhằm lan tỏa tinh thần sẻ chia vì cộng đồng.',
-      location: 'Hội trường C2 - ĐH Bách Khoa Hà Nội',
-      addressDetails: 'Số 1 Đại Cồ Việt, Hai Bà Trưng, Hà Nội',
+        'Đợt hiến máu kế tiếp do Bệnh viện Quận 4 tổ chức. Lịch và địa điểm được công bố trong chi tiết đợt.',
+      location: HOSPITAL_NAME,
+      addressDetails: 'Điểm tiếp nhận Bệnh viện Quận 4, TP. Hồ Chí Minh (dữ liệu demo)',
       startDate: event3Start,
       endDate: event3End,
       maxParticipants: 100,
@@ -200,7 +146,7 @@ export const seedDatabase = async (): Promise<void> => {
       status: 'upcoming',
       imageUrl:
         'https://images.unsplash.com/photo-1584515979956-d9f6e5d09982?auto=format&fit=crop&q=80&w=1000',
-      organizer: 'Đoàn Thanh niên & Hội Sinh viên ĐH Bách Khoa',
+      organizer: HOSPITAL_NAME,
       contactPhone: '0977889900',
       targetBloodUnits: 90,
       collectedBloodUnits: 0,

@@ -58,7 +58,7 @@ export const Home = () => {
             {/* Top pill badge */}
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-crimson-light dark:bg-[#2A181B] dark:border-transparent border border-crimson/30 text-crimson dark:text-[#F7D4D8] text-xs font-bold shadow-sm dark:shadow-none">
               <Activity className="w-4 h-4 animate-pulse text-crimson dark:text-[#FFB0B8]" />
-              <span>Nền Tảng Đăng Ký Hiến Máu Trực Tuyến Quốc Gia</span>
+              <span>Đăng Ký Hiến Máu — Bệnh viện Quận 4</span>
             </div>
 
             {/* Main Heading */}
@@ -72,7 +72,7 @@ export const Home = () => {
 
             {/* Subtitle */}
             <p className="text-sm sm:text-base text-ink-light dark:text-gray-300 max-w-xl leading-relaxed">
-              Hệ thống kết nối người tình nguyện hiến máu với các bệnh viện tuyến đầu. Đăng ký nhanh chóng, sàng lọc sức khỏe thông minh và cấp thẻ QR điểm danh tiện lợi tại sự kiện.
+              Đăng ký các đợt hiến máu do Bệnh viện Quận 4 tổ chức, khai báo sức khỏe ban đầu và xuất trình mã QR khi đến điểm tiếp nhận.
             </p>
 
             {/* Action Buttons */}
@@ -84,7 +84,7 @@ export const Home = () => {
                   leftIcon={<Heart className="w-5 h-5 fill-current" />}
                   rightIcon={<ArrowRight className="w-4 h-4" />}
                 >
-                  Tìm Đợt Hiến Máu Gần Bạn
+                  Xem Đợt Hiến Máu
                 </Button>
               </Link>
 
@@ -102,7 +102,7 @@ export const Home = () => {
             <div className="pt-4 flex flex-wrap items-center gap-x-5 gap-y-3 text-xs text-ink-muted dark:text-gray-400 border-t border-sand/60 dark:border-white/[0.06]">
               <div className="flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-sage" />
-                <span>Bảo mật y tế theo chuẩn</span>
+                <span>Tra cứu đăng ký cá nhân</span>
               </div>
               <div className="flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-sage" />
@@ -110,7 +110,7 @@ export const Home = () => {
               </div>
               <div className="flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-sage" />
-                <span>Tiết kiệm 80% thời gian chờ đợi</span>
+                <span>Theo dõi trạng thái trực tuyến</span>
               </div>
             </div>
           </motion.div>

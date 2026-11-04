@@ -42,7 +42,21 @@ export const createRegistrationSchema = z.object({
   }),
 });
 
+export const updateRegistrationSchema = z.object({ body: z.object({
+  donationStatus: z.enum(['screened_eligible', 'screened_ineligible', 'donated', 'cancelled']).optional(),
+  confirmedBloodType: z.enum(['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-']).optional(),
+  donationVolume: z.number().int().min(200).max(500).optional(),
+  reason: z.string().trim().max(500).optional(),
+  screeningResult: z.object({
+    doctorConclusion: z.enum(['eligible', 'ineligible', 'deferred']),
+    hemoglobin: z.number().positive().optional(),
+    bloodPressure: z.string().max(40).optional(),
+    notes: z.string().max(2000).optional(),
+  }).optional(),
+}) });
+
 export const createRegistration = async (req: AuthRequest, res: Response): Promise<void> => {
+  let reservedEventId: mongoose.Types.ObjectId | undefined;
   try {
     if (!req.user) {
       errorResponse(res, 'Vui lòng đăng nhập để đăng ký hiến máu', 401);
@@ -106,24 +120,23 @@ export const createRegistration = async (req: AuthRequest, res: Response): Promi
     const existing = await Registration.findOne({
       userId: req.user._id,
       eventId: event._id,
-      donationStatus: { $ne: 'cancelled' },
     });
 
-    if (existing) {
+    if (existing && existing.donationStatus !== 'cancelled') {
       errorResponse(res, 'Bạn đã đăng ký tham gia đợt hiến máu này rồi', 400);
       return;
     }
 
-    // Check capacity
-    const currentCount = await Registration.countDocuments({
-      eventId: event._id,
-      donationStatus: { $ne: 'cancelled' },
-    });
-
-    if (currentCount >= event.maxParticipants) {
+    // Reserve a place atomically so concurrent requests cannot exceed capacity.
+    const reserved = await BloodDonationEvent.findOneAndUpdate({
+      _id: event._id, status: 'open', endDate: { $gt: new Date() },
+      $expr: { $lt: ['$currentParticipants', '$maxParticipants'] },
+    }, { $inc: { currentParticipants: 1 } }, { new: true });
+    if (!reserved) {
       errorResponse(res, 'Đợt hiến máu đã đạt đủ số lượng người đăng ký tối đa', 400);
       return;
     }
+    reservedEventId = event._id as mongoose.Types.ObjectId;
 
     // Automatic medical screening evaluation
     const parsedHealthInfo = {
@@ -133,7 +146,7 @@ export const createRegistration = async (req: AuthRequest, res: Response): Promi
     const screening = evaluateHealthScreening(weight, parsedHealthInfo, gender);
 
     // Create a temporary Registration document ID to sign QR
-    const tempRegId = new mongoose.Types.ObjectId();
+    const tempRegId = existing?._id || new mongoose.Types.ObjectId();
     const qrResult = await generateRegistrationQR(
       tempRegId.toString(),
       req.user._id.toString(),
@@ -143,7 +156,7 @@ export const createRegistration = async (req: AuthRequest, res: Response): Promi
     const initialDonationStatus =
       screening.result === 'ineligible' ? 'screened_ineligible' : 'registered';
 
-    const newRegistration = await Registration.create({
+    const registrationData = {
       _id: tempRegId,
       userId: req.user._id,
       eventId: event._id,
@@ -170,18 +183,26 @@ export const createRegistration = async (req: AuthRequest, res: Response): Promi
       checkIn: {
         status: 'pending',
       },
-    });
+    };
+    // Reuse the cancelled document; the unique user/event index stays intact.
+    const newRegistration = existing
+      ? await Registration.findOneAndUpdate(
+          { _id: existing._id, donationStatus: 'cancelled' },
+          { $set: { ...registrationData, registeredAt: new Date() }, $inc: { __v: 1 } },
+          { new: true, runValidators: true })
+      : await Registration.create(registrationData);
+    if (!newRegistration) {
+      await BloodDonationEvent.updateOne({ _id: reservedEventId }, { $inc: { currentParticipants: -1 } });
+      reservedEventId = undefined;
+      errorResponse(res, 'Đơn đăng ký vừa được thay đổi. Vui lòng tải lại.', 409); return;
+    }
+    reservedEventId = undefined;
 
     // Update user profile if empty
     await User.findByIdAndUpdate(req.user._id, {
       ...(bloodType && bloodType !== 'unknown' && { bloodType }),
       ...(phone && { phone }),
       ...(identityCardNumber && { identityCardNumber }),
-    });
-
-    // Update event participant count
-    await BloodDonationEvent.findByIdAndUpdate(event._id, {
-      $inc: { currentParticipants: 1 },
     });
 
     const populatedReg = await Registration.findById(newRegistration._id)
@@ -202,6 +223,10 @@ export const createRegistration = async (req: AuthRequest, res: Response): Promi
       201
     );
   } catch (error: any) {
+    if (reservedEventId) await BloodDonationEvent.updateOne({ _id: reservedEventId }, { $inc: { currentParticipants: -1 } });
+    if (error.code === 11000) {
+      errorResponse(res, 'Bạn đã có đơn đăng ký trong đợt hiến máu này', 409); return;
+    }
     errorResponse(res, error.message || 'Lỗi khi đăng ký hiến máu', 500, error);
   }
 };
@@ -341,6 +366,18 @@ export const updateRegistrationStatus = async (req: AuthRequest, res: Response):
     const nextDonationStatus = donationStatus || existingRegistration.donationStatus;
     const nextVolume = donationVolume !== undefined ? donationVolume : existingRegistration.donationVolume;
     const nextBloodType = confirmedBloodType !== undefined ? confirmedBloodType : existingRegistration.confirmedBloodType;
+    if (screeningResult || ['screened_eligible', 'screened_ineligible'].includes(donationStatus)) {
+      if (req.user?.role !== 'staff' || existingRegistration.checkIn.status !== 'checked_in' || existingRegistration.donationStatus === 'donated') {
+        errorResponse(res, 'Chỉ nhân viên y tế được khám cho người đã có mặt và chưa hoàn tất hiến máu', 422); return;
+      }
+      const expectedStatus = screeningResult?.doctorConclusion === 'eligible' ? 'screened_eligible' : 'screened_ineligible';
+      if (!screeningResult || !['eligible', 'ineligible', 'deferred'].includes(screeningResult.doctorConclusion) || donationStatus !== expectedStatus) {
+        errorResponse(res, 'Trạng thái phải khớp kết luận khám của nhân viên y tế', 422); return;
+      }
+    }
+    if (nextDonationStatus === 'donated' && (existingRegistration.checkIn.status !== 'checked_in' || !['screened_eligible', 'donated'].includes(existingRegistration.donationStatus) || existingRegistration.screeningResult.doctorConclusion !== 'eligible')) {
+      errorResponse(res, 'Cần điểm danh và có kết luận khám đủ điều kiện trước khi ghi nhận đã hiến máu', 422); return;
+    }
     if (nextDonationStatus === 'donated' && existingRegistration.donationStatus === 'screened_ineligible') {
       errorResponse(res, 'Cần nhân viên y tế đánh giá lại đơn không đủ điều kiện trước khi ghi nhận hiến máu', 422); return;
     }
@@ -367,14 +404,6 @@ export const updateRegistrationStatus = async (req: AuthRequest, res: Response):
         ...(confirmedBloodType !== undefined && { confirmedBloodType }),
         ...(donationVolume !== undefined && { donationVolume }),
         ...(screeningResult && { screeningResult }),
-        ...(donationStatus === 'donated' && {
-          'checkIn.status': 'checked_in',
-          ...(!existingRegistration.checkIn?.checkInTime && {
-            'checkIn.checkInTime': new Date(),
-            'checkIn.checkedInBy': req.user!._id,
-          }),
-          ...(!screeningResult && { 'screeningResult.doctorConclusion': 'eligible' }),
-        }),
       },
       { new: true, runValidators: true }
     ).populate('eventId', 'title');
@@ -384,9 +413,8 @@ export const updateRegistrationStatus = async (req: AuthRequest, res: Response):
       return;
     }
 
-    const participantCount = await Registration.countDocuments({ eventId: updated.eventId._id, donationStatus: { $ne: 'cancelled' } });
     const donatedCount = await Registration.countDocuments({ eventId: updated.eventId._id, donationStatus: 'donated' });
-    await BloodDonationEvent.findByIdAndUpdate(updated.eventId._id, { $set: { currentParticipants: participantCount, collectedBloodUnits: donatedCount } });
+    await BloodDonationEvent.findByIdAndUpdate(updated.eventId._id, { $set: { collectedBloodUnits: donatedCount } });
     successResponse(res, updated, 'Cập nhật trạng thái đăng ký thành công');
   } catch (error: any) {
     errorResponse(res, error.message || 'Lỗi khi cập nhật đăng ký', 500, error);
@@ -416,16 +444,23 @@ export const cancelRegistration = async (req: AuthRequest, res: Response): Promi
       return;
     }
 
+    if (registration.donationStatus === 'cancelled') {
+      successResponse(res, null, 'Đơn đăng ký đã được hủy'); return;
+    }
+
     if (registration.donationStatus === 'donated' || registration.checkIn?.status === 'checked_in') {
       errorResponse(res, 'Không thể hủy đơn đăng ký đã được điểm danh hoặc tiếp nhận tại sự kiện', 400);
       return;
     }
 
-    registration.donationStatus = 'cancelled';
-    await registration.save();
-
-    // Decrement participant count
-    await BloodDonationEvent.findByIdAndUpdate(registration.eventId, {
+    const cancelled = await Registration.findOneAndUpdate({
+      _id: id, __v: registration.__v, donationStatus: { $nin: ['cancelled', 'donated'] },
+      'checkIn.status': { $ne: 'checked_in' },
+    }, { $set: { donationStatus: 'cancelled' }, $inc: { __v: 1 } }, { new: true });
+    if (!cancelled) {
+      errorResponse(res, 'Đơn vừa được tiếp nhận hoặc thay đổi. Vui lòng tải lại.', 409); return;
+    }
+    if (cancelled) await BloodDonationEvent.updateOne({ _id: registration.eventId, currentParticipants: { $gt: 0 } }, {
       $inc: { currentParticipants: -1 },
     });
 

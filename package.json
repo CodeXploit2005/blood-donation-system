@@ -10,7 +10,9 @@
     "install:all": "npm install && npm --prefix server install && npm --prefix client install",
     "seed": "npm --prefix server run seed",
     "dev": "node scripts/dev.cjs",
-    "dev:local": "node scripts/dev.cjs --local"
+    "dev:local": "node scripts/dev.cjs --local",
+    "demo": "node scripts/dev.cjs --demo",
+    "test:hospital": "npm --prefix server run test:hospital"
   },
   "keywords": [
     "blood-donation",

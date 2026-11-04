@@ -3,6 +3,7 @@ import app from './app';
 import connectDB, { isUsingMemoryDB } from './config/db';
 import { seedDatabase } from './config/seed';
 import { syncAutomaticEventStatuses } from './services/eventStatusService';
+import { reconcileEventCounters } from './services/eventCounterService';
 
 dotenv.config();
 
@@ -18,6 +19,7 @@ const startServer = async () => {
 
     // 2. Auto-seed initial demo data if needed
     await seedDatabase();
+    await reconcileEventCounters();
 
     // Correct existing records immediately, then keep statuses current even
     // when nobody is loading the event list at the transition time.

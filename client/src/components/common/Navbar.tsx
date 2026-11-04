@@ -57,7 +57,7 @@ export const Navbar = () => {
                 Nhịp Sống
               </span>
               <span className="text-[10px] text-ink-muted dark:text-gray-400 tracking-wider uppercase font-semibold -mt-1">
-                Hiến Máu Nhân Đạo
+                Bệnh viện Quận 4
               </span>
             </div>
           </Link>

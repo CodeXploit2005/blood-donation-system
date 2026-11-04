@@ -1,4 +1,5 @@
 import mongoose, { Document, Schema, Model, Types } from 'mongoose';
+import { HOSPITAL_NAME } from '../config/hospital';
 
 export interface IBloodDonationEvent extends Document {
   title: string;
@@ -78,7 +79,8 @@ const BloodDonationEventSchema = new Schema<IBloodDonationEvent>(
     organizer: {
       type: String,
       required: [true, 'Đơn vị tổ chức là bắt buộc'],
-      default: 'Hội Chữ Thập Đỏ & Viện Huyết học',
+      default: HOSPITAL_NAME,
+      enum: [HOSPITAL_NAME],
       trim: true,
     },
     contactPhone: {

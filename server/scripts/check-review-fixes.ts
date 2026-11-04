@@ -30,6 +30,7 @@ async function main() {
     }
     const payload = { qrData: `${qr.code}:${qr.token.substring(0, 16)}`, confirmedBloodType: 'O+' };
     assert.equal((await call(verifyAndCheckIn, payload)).status, 422);
+    await Registration.updateOne({ _id: id }, { $set: { donationStatus: 'screened_eligible', 'checkIn.status': 'checked_in', 'screeningResult.doctorConclusion': 'eligible' } });
     const results = await Promise.all([call(verifyAndCheckIn, { ...payload, actualVolumeMl: 350 }), call(verifyAndCheckIn, { ...payload, actualVolumeMl: 350 })]);
     assert.equal(results.filter(result => result.status === 200).length, 1);
     assert.equal((await BloodDonationEvent.findById(event._id))!.collectedBloodUnits, 1);

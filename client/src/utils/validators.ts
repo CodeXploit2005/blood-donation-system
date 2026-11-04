@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { HOSPITAL_NAME } from './hospital';
 import { birthDateError, isVietnamPhone, normalizeVietnamPhone } from './donorEligibility';
 
 const donorBirthDate = z.string().superRefine((value, ctx) => {
@@ -69,6 +70,6 @@ export const eventFormSchema = z.object({
     .enum(['auto', 'upcoming', 'open', 'closed', 'completed'])
     .default('auto'),
   imageUrl: z.string().optional(),
-  organizer: z.string().min(2, 'Đơn vị tổ chức là bắt buộc'),
+  organizer: z.literal(HOSPITAL_NAME).default(HOSPITAL_NAME),
   contactPhone: z.string().min(8, 'Số điện thoại liên hệ là bắt buộc'),
 });
