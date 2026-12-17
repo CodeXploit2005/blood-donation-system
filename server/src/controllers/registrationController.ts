@@ -396,7 +396,10 @@ export const updateRegistrationStatus = async (req: AuthRequest, res: Response):
         $inc: { __v: 1 },
         ...(resultChanged && { $push: { resultHistory: {
           at: new Date(), actorId: req.user!._id, actorName: req.user!.fullName, actorRole: req.user!.role,
-          reason: reason || 'Ghi nhận kết quả lần đầu',
+          reason: screeningResult
+            ? 'Khám trực tiếp: ' + (screeningResult.doctorConclusion === 'eligible' ? 'Đủ điều kiện'
+              : screeningResult.doctorConclusion === 'deferred' ? 'Tạm hoãn' : 'Không đủ điều kiện')
+            : reason || 'Ghi nhận kết quả lần đầu',
           before: { donationStatus: existingRegistration.donationStatus, donationVolume: existingRegistration.donationVolume, confirmedBloodType: existingRegistration.confirmedBloodType },
           after: { donationStatus: nextDonationStatus, donationVolume: nextVolume, confirmedBloodType: nextBloodType },
         } } }),

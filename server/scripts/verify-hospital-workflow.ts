@@ -76,6 +76,11 @@ async function main() {
     assert.equal((await request(`/registrations/${id}`, 'PUT', tokens.admin, { ...donation, donationVolume: 450, reason: 'Đối chiếu phiếu kết quả' })).status, 200);
     const mine = await request('/registrations/my', 'GET', tokens[owner]);
     assert.equal(mine.body.data[0].donationVolume, 450);
+    const saved = await Registration.findById(id).lean();
+    assert.deepEqual(saved?.resultHistory.map(entry => entry.reason), [
+      'Khám trực tiếp: Tạm hoãn', 'Khám trực tiếp: Đủ điều kiện',
+      'Ghi nhận kết quả lần đầu', 'Đối chiếu phiếu kết quả',
+    ]);
     const report = await request(`/reports/event/${eventId}`, 'GET', tokens.admin);
     assert.equal(report.body.data.totalVolumeMl, 450);
     assert.equal((await request(`/reports/event/${eventId}`, 'GET', tokens.staff)).status, 403);

@@ -32,6 +32,23 @@ import Button from '../../components/common/Button';
 import useAuth from '../../hooks/useAuth';
 import { BLOOD_TYPES } from '../../utils/constants';
 
+function describeHistory(entry) {
+  const { before, after, reason } = entry;
+  if (after?.donationStatus === 'screened_eligible') return 'Khám trực tiếp: Đủ điều kiện hiến máu';
+  if (after?.donationStatus === 'screened_ineligible') {
+    return reason === 'Khám trực tiếp: Tạm hoãn' ? reason : 'Khám trực tiếp: Chưa đủ điều kiện hiến máu';
+  }
+
+  const result = snapshot => [
+    snapshot?.donationVolume != null && `${snapshot.donationVolume} ml`,
+    snapshot?.confirmedBloodType,
+  ].filter(Boolean).join(' / ');
+  const previous = result(before);
+  const next = result(after);
+  if (!next) return reason || 'Cập nhật trạng thái đơn';
+  return previous ? `${previous} → ${next}` : `Đã hiến: ${next}`;
+}
+
 export const RegistrationsManagement = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const initialEventId = searchParams.get('eventId') || '';
@@ -65,14 +82,14 @@ export const RegistrationsManagement = () => {
     onError: (err: Error) => toastError(err.message || 'Không thể lưu kết luận khám'),
   });
   const recordDonation = useMutation({
-    mutationFn: () => registrationService.updateRegistrationStatus(selectedReg._id, {
+    mutationFn: (registration: typeof selectedReg) => registrationService.updateRegistrationStatus(registration._id, {
       donationStatus: 'donated',
       donationVolume: Number(volumeMl),
       confirmedBloodType,
       reason: resultReason,
     }),
-    onSuccess: (response) => {
-      setSelectedReg(response.data);
+    onSuccess: (_, savedRegistration) => {
+      setSelectedReg(current => current === savedRegistration ? null : current);
       queryClient.invalidateQueries();
       success('Đã ghi nhận lượng máu hiến thành công.');
     },
@@ -460,7 +477,14 @@ export const RegistrationsManagement = () => {
                   toastError('Vui lòng nhập thể tích thực tế từ 200 đến 500 ml và nhóm máu đã xác nhận.');
                   return;
                 }
-                recordDonation.mutate();
+                if (selectedReg.donationStatus === 'donated' &&
+                    (Number(volumeMl) !== selectedReg.donationVolume || confirmedBloodType !== selectedReg.confirmedBloodType) &&
+                    !resultReason.trim()) {
+                  toastError('Vui lòng nhập lý do điều chỉnh kết quả hiến máu.');
+                  e.currentTarget.querySelector<HTMLTextAreaElement>('textarea[name="resultReason"]')?.focus();
+                  return;
+                }
+                recordDonation.mutate(selectedReg);
               }}>
                 <div className="flex items-center gap-3">
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-crimson-light text-crimson"><Droplet className="h-5 w-5" /></span>
@@ -486,7 +510,7 @@ export const RegistrationsManagement = () => {
                     <p className="text-[11px] text-ink-muted">Chọn theo kết quả xác nhận tại điểm hiến.</p>
                   </fieldset>
                 </fieldset>
-                {selectedReg.donationStatus === 'donated' && <label className="block space-y-2"><span className="font-semibold">Lý do điều chỉnh kết quả</span><textarea value={resultReason} maxLength={500} onChange={e => setResultReason(e.target.value)} placeholder="Ví dụ: Điều chỉnh theo phiếu kết quả thực tế" className="w-full rounded-xl border border-sand bg-porcelain-card p-3 text-ink outline-none focus:border-crimson" /></label>}
+                {selectedReg.donationStatus === 'donated' && <label className="block space-y-2"><span className="font-semibold">Lý do điều chỉnh kết quả (bắt buộc khi thay đổi)</span><textarea name="resultReason" value={resultReason} maxLength={500} onChange={e => setResultReason(e.target.value)} placeholder="Ví dụ: Điều chỉnh theo phiếu kết quả thực tế" className="w-full rounded-xl border border-sand bg-porcelain-card p-3 text-ink outline-none focus:border-crimson" /></label>}
                 <div className="border-t border-sand pt-4 space-y-3">
                   <p className="flex items-start gap-2 text-[11px] leading-relaxed text-ink-muted"><ShieldCheck className="w-4 h-4 shrink-0 text-sage" />Chỉ xác nhận sau khi người hiến đã hoàn tất hiến máu và có kết quả thực tế.</p>
                   <Button className="w-full sm:w-auto" type="submit" leftIcon={<CheckCircle2 className="w-4 h-4" />} isLoading={recordDonation.isPending}>{selectedReg.donationStatus === 'donated' ? 'Lưu kết quả hiến máu' : 'Xác nhận đã hiến máu'}</Button>
@@ -494,7 +518,20 @@ export const RegistrationsManagement = () => {
               </form>
             )}
 
-            {!!selectedReg.resultHistory?.length && <div className="p-4 rounded-2xl border border-sand space-y-3"><h4 className="font-bold">Lịch sử ghi nhận / điều chỉnh</h4>{[...selectedReg.resultHistory].reverse().map((entry, index) => <div key={index} className="border-t border-sand pt-2 text-xs space-y-1"><p className="font-semibold">{entry.actorName || entry.actorRole} · {formatDate(entry.at)} {formatTime(entry.at)}</p><p>{entry.before?.donationVolume ?? '—'} ml / {entry.before?.confirmedBloodType || '—'} → {entry.after?.donationVolume ?? '—'} ml / {entry.after?.confirmedBloodType || '—'}</p><p className="text-ink-muted">{entry.reason}</p></div>)}</div>}
+            {!!selectedReg.resultHistory?.length && (
+              <div className="p-4 rounded-2xl border border-sand space-y-3">
+                <h4 className="font-bold">Lịch sử ghi nhận / điều chỉnh</h4>
+                {[...selectedReg.resultHistory].reverse().map((entry, index) => (
+                  <div key={index} className="border-t border-sand pt-2 text-xs space-y-1">
+                    <p className="font-semibold">{entry.actorName || entry.actorRole} · {formatDate(entry.at)} {formatTime(entry.at)}</p>
+                    <p>{describeHistory(entry)}</p>
+                    {entry.before?.donationStatus === 'donated' && entry.reason && (
+                      <p className="text-ink-muted">Lý do: {entry.reason}</p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
             {/* Check-in info if completed */}
             {selectedReg.checkIn?.status === 'checked_in' && (
               <div className="p-4 rounded-2xl bg-sage-light/60 border border-sage/40 space-y-1">
